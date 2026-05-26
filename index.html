@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MECENAS · Campaign Intelligence</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:ital,wght@0,300;0,400;0,500;0,600;0,700;1,300;1,400&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bone:       #F5F3EE;
+  --bone2:      #EDE9E2;
+  --white:      #FFFFFF;
+  --pink:       #E8317A;
+  --pink-light: #F2638A;
+  --pink-pale:  #FDE8F0;
+  --teal:       #00B4C8;
+  --teal-light: #33C8D8;
+  --teal-pale:  #E0F7FA;
+  --purple:     #6B3FA0;
+  --grad:       linear-gradient(135deg, #E8317A 0%, #6B3FA0 50%, #00B4C8 100%);
+  --grad-soft:  linear-gradient(135deg, rgba(232,49,122,.08) 0%, rgba(107,63,160,.06) 50%, rgba(0,180,200,.08) 100%);
+  --ink:        #1A1625;
+  --ink2:       #3D3650;
+  --mid:        #7B748A;
+  --border:     #DDD8D0;
+  --border2:    #C8C2B8;
+  --shadow:     0 1px 3px rgba(26,22,37,.08), 0 4px 16px rgba(26,22,37,.06);
+  --shadow-md:  0 2px 8px rgba(26,22,37,.10), 0 8px 32px rgba(26,22,37,.08);
+  --radius:     10px;
+  --radius-lg:  16px;
+  --sans:       'Barlow', sans-serif;
+  --cond:       'Barlow Condensed', sans-serif;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--bone);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 14px;
+  min-height: 100vh;
+  line-height: 1.5;
+}
+
+/* ── HEADER ── */
+.header {
+  background: var(--white);
+  border-bottom: 1px solid var(--border);
+  padding: 0 28px;
+  height: 58px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  box-shadow: 0 1px 4px rgba(26,22,37,.07);
+}
+
+/* MECENAS SVG LOGO */
+.logo-svg { height: 26px; width: auto; display: block; max-width: 160px; }
+
+.hdr-right { display: flex; align-items: center; gap: 10px; }
+.hdr-status {
+  font-family: var(--cond);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: .04em;
+  color: var(--mid);
+  text-transform: uppercase;
+}
+
+.gdrive-btn {
+  display: flex; align-items: center; gap: 6px;
+  padding: 6px 14px; border-radius: 6px;
+  border: 1.5px solid var(--border2);
+  background: transparent; color: var(--mid);
+  font-family: var(--sans); font-size: 12px; font-weight: 500;
+  cursor: pointer; transition: all .15s;
+}
+.gdrive-btn:hover { border-color: var(--teal); color: var(--teal); }
+.gdrive-btn.connected { border-color: var(--teal); color: var(--teal); background: var(--teal-pale); }
+
+/* ── LAYOUT ── */
+.app { display: flex; height: calc(100vh - 58px); }
+
+/* ── SIDEBAR ── */
+.sidebar {
+  width: 288px; min-width: 288px;
+  background: var(--white);
+  border-right: 1px solid var(--border);
+  padding: 20px 16px;
+  overflow-y: auto;
+  display: flex; flex-direction: column; gap: 16px;
+}
+
+.sb-label {
+  font-family: var(--cond);
+  font-size: 10px; font-weight: 700;
+  letter-spacing: .12em; text-transform: uppercase;
+  color: var(--mid);
+  padding-bottom: 6px;
+  border-bottom: 1.5px solid var(--bone2);
+  display: flex; align-items: center; gap: 6px;
+}
+.sb-label .step-num {
+  width: 18px; height: 18px; border-radius: 50%;
+  background: var(--grad);
+  color: white; font-size: 9px; font-weight: 700;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+
+.sb-section { display: flex; flex-direction: column; gap: 8px; }
+
+/* ── UPLOAD ZONE ── */
+.upload-zone {
+  border: 2px dashed var(--border2);
+  border-radius: var(--radius);
+  padding: 18px 14px;
+  text-align: center;
+  cursor: pointer;
+  transition: all .2s;
+  position: relative;
+  background: var(--bone);
+}
+.upload-zone:hover, .upload-zone.drag-over {
+  border-color: var(--pink);
+  background: var(--pink-pale);
+}
+.upload-zone input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+.upload-arrow {
+  width: 36px; height: 36px; border-radius: 50%;
+  background: var(--grad);
+  display: flex; align-items: center; justify-content: center;
+  margin: 0 auto 8px;
+  font-size: 16px; color: white;
+}
+.upload-txt { font-size: 12px; color: var(--mid); line-height: 1.5; }
+.upload-txt strong { color: var(--ink); font-weight: 600; }
+
+/* ── FILE LIST ── */
+.file-list { display: flex; flex-direction: column; gap: 5px; }
+.file-item {
+  display: flex; align-items: center; gap: 7px;
+  padding: 7px 9px;
+  background: var(--bone); border-radius: 8px;
+  border: 1px solid var(--border);
+}
+.file-item.ok { border-color: rgba(0,180,200,.35); background: var(--teal-pale); }
+.file-dot {
+  width: 18px; height: 18px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 9px; font-weight: 700; flex-shrink: 0;
+}
+.file-dot.ok { background: var(--teal); color: white; }
+.file-dot.none { background: var(--bone2); color: var(--mid); }
+.fname {
+  font-family: var(--cond); font-size: 12px; font-weight: 600;
+  flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; color: var(--ink); letter-spacing: .02em;
+}
+.frows { font-size: 11px; color: var(--mid); flex-shrink: 0; }
+.fremove {
+  background: none; border: none; color: var(--border2);
+  cursor: pointer; font-size: 16px; padding: 0 2px; line-height: 1;
+}
+.fremove:hover { color: var(--pink); }
+
+/* ── BUTTONS ── */
+.btn-primary {
+  width: 100%; padding: 11px;
+  border-radius: var(--radius); border: none;
+  background: var(--grad);
+  color: white; font-family: var(--cond);
+  font-size: 14px; font-weight: 700; letter-spacing: .04em;
+  cursor: pointer; transition: all .15s;
+  display: flex; align-items: center; justify-content: center; gap: 7px;
+  text-transform: uppercase;
+  box-shadow: 0 2px 8px rgba(232,49,122,.3);
+}
+.btn-primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 16px rgba(232,49,122,.4);
+}
+.btn-primary:disabled { opacity: .4; cursor: not-allowed; transform: none; box-shadow: none; }
+
+.btn-secondary {
+  width: 100%; padding: 9px;
+  border-radius: var(--radius);
+  border: 1.5px solid var(--border2);
+  background: var(--white); color: var(--ink);
+  font-family: var(--sans); font-size: 13px; font-weight: 500;
+  cursor: pointer; transition: all .15s;
+  display: flex; align-items: center; justify-content: center; gap: 7px;
+}
+.btn-secondary:hover:not(:disabled) { border-color: var(--pink); color: var(--pink); }
+.btn-secondary:disabled { opacity: .35; cursor: not-allowed; }
+
+.btn-ghost {
+  width: 100%; padding: 9px;
+  border-radius: var(--radius);
+  border: 1.5px solid var(--border);
+  background: transparent; color: var(--mid);
+  font-family: var(--sans); font-size: 12px;
+  cursor: pointer; transition: all .15s;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+}
+.btn-ghost:hover:not(:disabled) { border-color: var(--teal); color: var(--teal); }
+.btn-ghost:disabled { opacity: .35; cursor: not-allowed; }
+
+.progress-bar {
+  width: 100%; height: 3px;
+  background: var(--bone2); border-radius: 2px;
+  overflow: hidden; margin-top: 8px;
+}
+.progress-fill {
+  height: 100%; background: var(--grad);
+  border-radius: 2px; transition: width .4s ease; width: 0;
+}
+
+.divider { height: 1px; background: var(--bone2); }
+
+/* ── MAIN ── */
+.main { flex: 1; overflow-y: auto; padding: 28px 30px; }
+
+/* ── EMPTY STATE ── */
+.empty-state {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  height: 100%; gap: 16px; text-align: center; padding: 40px;
+}
+.empty-logo-wrap {
+  width: 160px; height: 60px; border-radius: 14px;
+  background: var(--white);
+  border: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: var(--shadow);
+}
+.empty-logo-wrap svg { width: 52px; height: auto; }
+.empty-title { font-family: var(--cond); font-size: 22px; font-weight: 700; letter-spacing: .02em; color: var(--ink); }
+.empty-sub { color: var(--mid); font-size: 13px; max-width: 320px; line-height: 1.65; }
+.empty-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 4px; }
+.chip {
+  background: var(--white); border: 1px solid var(--border);
+  border-radius: 20px; padding: 3px 11px;
+  font-family: var(--cond); font-size: 11px; font-weight: 600;
+  color: var(--mid); letter-spacing: .04em; text-transform: uppercase;
+}
+
+/* ── SECTION HEADER ── */
+.section-header {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 20px;
+}
+.section-title {
+  font-family: var(--cond); font-size: 11px; font-weight: 700;
+  letter-spacing: .1em; text-transform: uppercase; color: var(--mid);
+}
+
+/* ── METRICS ── */
+.metrics-grid {
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  gap: 12px; margin-bottom: 24px;
+}
+.metric-card {
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 16px 18px;
+  box-shadow: var(--shadow);
+  position: relative;
+  overflow: hidden;
+}
+.metric-card::before {
+  content: '';
+  position: absolute; top: 0; left: 0; right: 0;
+  height: 3px;
+  background: var(--grad);
+}
+.metric-card.flag::before { background: linear-gradient(90deg, #F5A623, #E8317A); }
+.metric-card.good::before { background: linear-gradient(90deg, #00B4C8, #6B3FA0); }
+.metric-label {
+  font-family: var(--cond); font-size: 10px; font-weight: 700;
+  letter-spacing: .08em; text-transform: uppercase;
+  color: var(--mid); margin-bottom: 8px;
+}
+.metric-value {
+  font-family: var(--cond); font-size: 28px; font-weight: 700;
+  letter-spacing: -.01em; line-height: 1; margin-bottom: 4px;
+  color: var(--ink);
+}
+.metric-card.flag .metric-value { color: #C07A00; }
+.metric-card.good .metric-value { color: var(--teal); }
+.metric-sub { font-size: 11px; color: var(--mid); }
+
+/* ── TABS ── */
+.tabs {
+  display: flex; gap: 2px;
+  border-bottom: 2px solid var(--bone2);
+  margin-bottom: 20px;
+}
+.tab {
+  padding: 8px 16px;
+  font-family: var(--cond); font-size: 13px; font-weight: 600;
+  letter-spacing: .04em; text-transform: uppercase;
+  color: var(--mid); cursor: pointer;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -2px; transition: all .15s;
+  background: none; border-top: none; border-left: none; border-right: none;
+}
+.tab:hover { color: var(--ink); }
+.tab.active { color: var(--pink); border-bottom-color: var(--pink); }
+
+/* ── CHART CARD ── */
+.chart-card {
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 22px 24px;
+  margin-bottom: 14px;
+  box-shadow: var(--shadow);
+}
+.chart-title {
+  font-family: var(--cond); font-size: 15px; font-weight: 700;
+  letter-spacing: .02em; color: var(--ink); margin-bottom: 3px;
+}
+.chart-sub { font-size: 12px; color: var(--mid); margin-bottom: 16px; }
+.chart-wrap { position: relative; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 12px; }
+.leg-item { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--mid); }
+.leg-sw { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
+
+/* ── FLAG TABLE ── */
+.flag-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.flag-table th {
+  text-align: left; padding: 9px 12px;
+  font-family: var(--cond); font-size: 10px; font-weight: 700;
+  letter-spacing: .08em; text-transform: uppercase; color: var(--mid);
+  border-bottom: 2px solid var(--bone2);
+  background: var(--bone);
+}
+.flag-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--bone2);
+  font-family: var(--cond); font-size: 13px; font-weight: 500;
+  color: var(--ink);
+}
+.flag-table tr:hover td { background: var(--bone); }
+.badge {
+  display: inline-block; padding: 3px 9px; border-radius: 20px;
+  font-family: var(--cond); font-size: 10px; font-weight: 700;
+  letter-spacing: .05em; text-transform: uppercase;
+}
+.badge-red { background: #FDE8F0; color: #B0185A; }
+.badge-amber { background: #FEF3E2; color: #9A5C00; }
+.badge-green { background: var(--teal-pale); color: #006475; }
+
+/* ── TOAST ── */
+.toast {
+  position: fixed; bottom: 22px; right: 22px;
+  padding: 12px 18px; border-radius: var(--radius);
+  font-size: 13px; font-weight: 500; z-index: 999;
+  transform: translateY(70px); opacity: 0;
+  transition: all .3s cubic-bezier(.34,1.56,.64,1);
+  max-width: 300px; box-shadow: var(--shadow-md);
+}
+.toast.show { transform: translateY(0); opacity: 1; }
+.toast.success { background: var(--teal-pale); border: 1.5px solid rgba(0,180,200,.4); color: #006475; }
+.toast.error { background: var(--pink-pale); border: 1.5px solid rgba(232,49,122,.3); color: #B0185A; }
+.toast.info { background: #EDE8F5; border: 1.5px solid rgba(107,63,160,.3); color: var(--purple); }
+
+/* ── MODAL ── */
+.modal-overlay {
+  position: fixed; inset: 0;
+  background: rgba(26,22,37,.45);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 200; opacity: 0; pointer-events: none;
+  transition: opacity .2s; backdrop-filter: blur(4px);
+}
+.modal-overlay.open { opacity: 1; pointer-events: all; }
+.modal {
+  background: var(--white); border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  padding: 28px; width: 460px; max-width: 92vw;
+  box-shadow: var(--shadow-md);
+  transform: scale(.96); transition: transform .2s;
+}
+.modal-overlay.open .modal { transform: scale(1); }
+.modal-stripe {
+  height: 4px; border-radius: 2px;
+  background: var(--grad); margin-bottom: 22px; margin-top: -4px;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  margin: -28px -28px 22px -28px;
+}
+.modal-title { font-family: var(--cond); font-size: 18px; font-weight: 700; color: var(--ink); margin-bottom: 6px; }
+.modal-sub { font-size: 13px; color: var(--mid); margin-bottom: 16px; line-height: 1.6; }
+.step-guide {
+  background: var(--bone); border-radius: var(--radius);
+  padding: 13px; font-size: 12px; color: var(--mid);
+  line-height: 1.85; border: 1px solid var(--border);
+}
+.step-guide a { color: var(--teal); text-decoration: none; font-weight: 500; }
+.step-guide a:hover { text-decoration: underline; }
+.step-guide code {
+  background: var(--bone2); padding: 1px 5px;
+  border-radius: 4px; font-size: 11px; color: var(--ink);
+}
+.mfield { margin-top: 14px; }
+.mfield label {
+  display: block; font-family: var(--cond); font-size: 11px;
+  font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--mid); margin-bottom: 5px;
+}
+.mfield input {
+  width: 100%; padding: 9px 11px;
+  background: var(--bone); border: 1.5px solid var(--border2);
+  border-radius: 8px; color: var(--ink);
+  font-family: var(--sans); font-size: 13px; outline: none;
+  transition: border-color .15s;
+}
+.mfield input:focus { border-color: var(--teal); background: var(--white); }
+.mactions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px; }
+.mactions button {
+  padding: 8px 18px; border-radius: 8px;
+  font-family: var(--sans); font-size: 13px; font-weight: 600;
+  cursor: pointer; border: none; transition: all .15s;
+}
+.btn-cancel { background: var(--bone2); color: var(--mid); }
+.btn-cancel:hover { color: var(--ink); }
+.btn-save { background: var(--grad); color: white; box-shadow: 0 2px 8px rgba(232,49,122,.3); }
+.btn-save:hover { opacity: .9; }
+
+/* ── SCROLLBAR ── */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--bone2); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--border2); }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header class="header">
+  <svg class="logo-svg" viewBox="0 0 1115.8 212.3" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" aria-label="MECENAS">
+  <defs>
+    <linearGradient id="logoGrad" x1="0" y1="0" x2="1115.8" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#E8317A"/>
+      <stop offset="50%" stop-color="#6B3FA0"/>
+      <stop offset="100%" stop-color="#00B4C8"/>
+    </linearGradient>
+  </defs>
+  <g fill="url(#logoGrad)">
+    <polygon points="159.6,180.4 109.4,180.4 109.4,154.7 97,164.6 84.5,154.5 84.5,180.4 34.3,180.4 34.3,53.3 34.6,53.9 96.8,104.1 159.6,53.5"/>
+    <rect x="206.7" y="57.1" width="97.4" height="123.2"/>
+    <path d="M433.3,109.4c-2.5-2.5-5.9-4-9.7-4c-7.6,0-13.7,6.1-13.7,13.7c0,7.6,6.1,13.7,13.7,13.7c3.8,0,7.2-1.5,9.7-4l36.1,36.3c-11.8,11.6-28,18.8-45.8,18.8c-35.9,0-65.2-29.1-65.2-64.9c0-36.1,29.3-65.6,65.2-65.6c18.1,0,34.4,7.4,46.2,19.4L433.3,109.4z"/>
+    <polygon points="774,184 713,143.5 713,180.4 662.7,180.4 662.7,53.3 723.8,94 723.8,57.1 774,57.1"/>
+    <polygon points="874.3,158.1 863.1,180.4 810.6,180.4 874.3,53.5 937.8,180.4 885.4,180.4"/>
+    <path d="M1083.1,84.9c-31.2,0-50.2,99.1-84.8,99.1c-2.3,0-3.8-0.4-3.8-0.4l-29.9-32.3c30.6,0,49.8-97.6,82.5-97.6L1083.1,84.9z"/>
+    <rect x="240.1" y="101" width="80.6" height="35.2"/>
+    <rect x="507" y="57.1" width="97.4" height="123.2"/>
+    <rect x="543.2" y="101" width="80.6" height="35.2"/>
+  </g>
+</svg>
+
+  <div class="hdr-right">
+    <span class="hdr-status" id="hdrStatus">No data loaded</span>
+    <button class="gdrive-btn" id="gdriveBtn" onclick="openModal()">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12s-3-5-10-5S2 12 2 12s3 5 10 5 10-5 10-5z"/><circle cx="12" cy="12" r="3"/></svg>
+      Google Drive
+    </button>
+  </div>
+</header>
+
+<div class="app">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+
+    <div class="sb-section">
+      <div class="sb-label"><span class="step-num">1</span>Upload Reports</div>
+      <div class="upload-zone" id="uploadZone">
+        <input type="file" id="fileInput" multiple accept=".csv" onchange="handleFiles(this.files)">
+        <div class="upload-arrow">&#8593;</div>
+        <div class="upload-txt"><strong>Drop CSV files here</strong><br>or click to browse</div>
+      </div>
+    </div>
+
+    <div class="sb-section">
+      <div class="sb-label">Loaded Files</div>
+      <div class="file-list" id="fileList">
+        <div class="file-item"><div class="file-dot none">–</div><div class="fname" style="color:var(--mid);font-weight:400">No files yet</div></div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="sb-section">
+      <div class="sb-label"><span class="step-num">2</span>Generate</div>
+      <button class="btn-primary" id="generateBtn" onclick="generate()" disabled>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+        Generate Report
+      </button>
+      <div class="progress-bar" id="pbar" style="display:none"><div class="progress-fill" id="pfill"></div></div>
+    </div>
+
+    <div class="sb-section">
+      <div class="sb-label"><span class="step-num">3</span>Export</div>
+      <button class="btn-secondary" id="excelBtn" onclick="exportExcel()" disabled>
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Download Excel
+      </button>
+      <button class="btn-ghost" id="driveBtn" onclick="saveDrive()" disabled>
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+        Save to Google Drive
+      </button>
+    </div>
+
+    <div class="divider"></div>
+    <div class="sb-section">
+      <button class="btn-ghost" onclick="resetAll()">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-4"/></svg>
+        Clear &amp; Start Over
+      </button>
+    </div>
+
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main" id="mainPanel">
+
+    <!-- Empty state -->
+    <div class="empty-state" id="emptyState">
+      <div class="empty-logo-wrap"><svg viewBox="0 0 1115.8 212.3" xmlns="http://www.w3.org/2000/svg" style="width:64px;height:auto;" aria-label="MECENAS">
+  <defs>
+    <linearGradient id="logoGrad2" x1="0" y1="0" x2="1115.8" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#E8317A"/>
+      <stop offset="50%" stop-color="#6B3FA0"/>
+      <stop offset="100%" stop-color="#00B4C8"/>
+    </linearGradient>
+  </defs>
+  <g fill="url(#logoGrad2)">
+    <polygon points="159.6,180.4 109.4,180.4 109.4,154.7 97,164.6 84.5,154.5 84.5,180.4 34.3,180.4 34.3,53.3 34.6,53.9 96.8,104.1 159.6,53.5"/>
+    <rect x="206.7" y="57.1" width="97.4" height="123.2"/>
+    <path d="M433.3,109.4c-2.5-2.5-5.9-4-9.7-4c-7.6,0-13.7,6.1-13.7,13.7c0,7.6,6.1,13.7,13.7,13.7c3.8,0,7.2-1.5,9.7-4l36.1,36.3c-11.8,11.6-28,18.8-45.8,18.8c-35.9,0-65.2-29.1-65.2-64.9c0-36.1,29.3-65.6,65.2-65.6c18.1,0,34.4,7.4,46.2,19.4L433.3,109.4z"/>
+    <polygon points="774,184 713,143.5 713,180.4 662.7,180.4 662.7,53.3 723.8,94 723.8,57.1 774,57.1"/>
+    <polygon points="874.3,158.1 863.1,180.4 810.6,180.4 874.3,53.5 937.8,180.4 885.4,180.4"/>
+    <path d="M1083.1,84.9c-31.2,0-50.2,99.1-84.8,99.1c-2.3,0-3.8-0.4-3.8-0.4l-29.9-32.3c30.6,0,49.8-97.6,82.5-97.6L1083.1,84.9z"/>
+    <rect x="240.1" y="101" width="80.6" height="35.2"/>
+    <rect x="507" y="57.1" width="97.4" height="123.2"/>
+    <rect x="543.2" y="101" width="80.6" height="35.2"/>
+  </g>
+</svg></div>
+      <div class="empty-title">Campaign Intelligence</div>
+      <div class="empty-sub">Upload your daily CSV exports and generate a consolidated performance report in seconds.</div>
+      <div class="empty-chips">
+        <span class="chip">DCM</span>
+        <span class="chip">GAM</span>
+        <span class="chip">Innovid</span>
+        <span class="chip">DoubleVerify</span>
+        <span class="chip">IAS</span>
+        <span class="chip">PubMatic</span>
+      </div>
+    </div>
+
+    <!-- Dashboard -->
+    <div id="dashboard" style="display:none">
+
+      <div class="metrics-grid" id="metricsGrid"></div>
+
+      <div class="tabs">
+        <button class="tab active" onclick="setTab('delivery',this)">Delivery</button>
+        <button class="tab" onclick="setTab('discrepancy',this)">Discrepancy</button>
+        <button class="tab" onclick="setTab('completion',this)">Video Completion</button>
+        <button class="tab" onclick="setTab('brandsafety',this)">Brand Safety</button>
+        <button class="tab" onclick="setTab('flags',this)">Flag Log</button>
+      </div>
+
+      <div id="tabDelivery">
+        <div class="chart-card">
+          <div class="chart-title">Daily Impressions by Source</div>
+          <div class="chart-sub">Stacked delivery across all uploaded platforms</div>
+          <div class="legend" id="delivLegend"></div>
+          <div class="chart-wrap" style="height:280px"><canvas id="delivChart" role="img" aria-label="Stacked bar chart of daily impressions by platform"></canvas></div>
+        </div>
+      </div>
+
+      <div id="tabDiscrepancy" style="display:none">
+        <div class="chart-card">
+          <div class="chart-title">Impression Discrepancy — Cocina vs Innovid</div>
+          <div class="chart-sub">Red bars indicate discrepancy exceeding 10%</div>
+          <div class="chart-wrap" style="height:260px"><canvas id="discChart" role="img" aria-label="Bar chart of daily discrepancy percentages"></canvas></div>
+        </div>
+      </div>
+
+      <div id="tabCompletion" style="display:none">
+        <div class="chart-card">
+          <div class="chart-title">Innovid Video Completion Rate</div>
+          <div class="chart-sub">% of impressions that watched 100% of the video</div>
+          <div class="chart-wrap" style="height:260px"><canvas id="compChart" role="img" aria-label="Line chart of daily video completion rates"></canvas></div>
+        </div>
+      </div>
+
+      <div id="tabBrandsafety" style="display:none">
+        <div class="chart-card">
+          <div class="chart-title">Brand Safety &amp; Viewability</div>
+          <div class="chart-sub" id="bsSubtitle">DoubleVerify / IAS metrics where available</div>
+          <div class="chart-wrap" style="height:260px"><canvas id="bsChart" role="img" aria-label="Multi-line chart of brand safety metrics"></canvas></div>
+        </div>
+      </div>
+
+      <div id="tabFlags" style="display:none">
+        <div class="chart-card">
+          <div class="chart-title">Discrepancy Flag Log</div>
+          <div class="chart-sub">Days where the Cocina vs 3rd-party impression gap exceeds 10%</div>
+          <div style="overflow-x:auto;margin-top:12px">
+            <table class="flag-table">
+              <thead><tr><th>Date</th><th>Cocina Impr.</th><th>Innovid Impr.</th><th>Gap %</th><th>Severity</th></tr></thead>
+              <tbody id="flagBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- GOOGLE DRIVE MODAL -->
+<div class="modal-overlay" id="gModal">
+  <div class="modal">
+    <div class="modal-stripe"></div>
+    <div class="modal-title">Connect Google Drive</div>
+    <div class="modal-sub">Paste your Google OAuth Client ID to save reports directly to your team's Drive. One-time setup per browser.</div>
+    <div class="step-guide">
+      <strong style="color:var(--ink)">One-time setup (5 min):</strong><br>
+      1. Go to <a href="https://console.cloud.google.com" target="_blank">console.cloud.google.com</a><br>
+      2. Create project &rarr; Enable <code>Google Drive API</code><br>
+      3. Credentials &rarr; <code>OAuth 2.0 Client ID</code> (Web app)<br>
+      4. Add your site URL as authorized origin<br>
+      5. Copy the Client ID below
+    </div>
+    <div class="mfield">
+      <label>OAuth Client ID</label>
+      <input type="text" id="clientIn" placeholder="123456789-abc...apps.googleusercontent.com">
+    </div>
+    <div class="mfield">
+      <label>Folder ID (optional)</label>
+      <input type="text" id="folderIn" placeholder="Google Drive folder ID from URL">
+    </div>
+    <div class="mactions">
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn-save" onclick="saveDriveConfig()">Save &amp; Connect</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const S={files:{},rows:[],charts:{},gdrive:JSON.parse(localStorage.getItem('mgdrive')||'null'),token:null};
+
+const FTYPES=[
+  {k:'dcm',     lbl:'DCM',          fn:c=>c.includes('Day Date')&&c.includes('Impressions')},
+  {k:'gam',     lbl:'GAM',          fn:c=>c.includes('Line item')&&c.includes('Total impressions')},
+  {k:'innovid', lbl:'Innovid',      fn:c=>c.includes('advertiser name')&&c.includes('impressions')},
+  {k:'dv',      lbl:'DoubleVerify', fn:c=>c.includes('Brand Suitable Ads')&&c.includes('Fraud/SIVT Incidents')},
+  {k:'ias',     lbl:'IAS',          fn:c=>c.some(x=>x.toLowerCase().includes('integral')||x.toLowerCase().includes('ias brand'))},
+  {k:'pubmatic',lbl:'PubMatic',     fn:c=>c.includes('Deal Id')&&c.includes('Transaction Revenue')},
+];
+
+function handleFiles(files){
+  let done=0;
+  Array.from(files).forEach(f=>{
+    Papa.parse(f,{header:true,skipEmptyLines:true,complete:r=>{
+      const cols=r.meta.fields||[];
+      const t=FTYPES.find(x=>x.fn(cols));
+      if(t){S.files[t.k]={name:f.name,data:r.data,rows:r.data.length,lbl:t.lbl};toast(t.lbl+' loaded — '+r.data.length.toLocaleString()+' rows','success');}
+      else toast('Unrecognized format: '+f.name,'error');
+      if(++done===files.length){renderFileList();document.getElementById('generateBtn').disabled=Object.keys(S.files).length===0;}
+    },error:()=>toast('Read error: '+f.name,'error')});
+  });
+}
+
+const zone=document.getElementById('uploadZone');
+zone.addEventListener('dragover',e=>{e.preventDefault();zone.classList.add('drag-over');});
+zone.addEventListener('dragleave',()=>zone.classList.remove('drag-over'));
+zone.addEventListener('drop',e=>{e.preventDefault();zone.classList.remove('drag-over');handleFiles(e.dataTransfer.files);});
+
+function renderFileList(){
+  const el=document.getElementById('fileList');
+  if(!Object.keys(S.files).length){el.innerHTML='<div class="file-item"><div class="file-dot none">–</div><div class="fname" style="color:var(--mid);font-weight:400">No files yet</div></div>';return;}
+  el.innerHTML=Object.values(S.files).map(f=>`<div class="file-item ok"><div class="file-dot ok">&#10003;</div><div class="fname" title="${f.name}">${f.lbl}</div><div class="frows">${f.rows.toLocaleString()}r</div><button class="fremove" onclick="removeFile('${f.lbl}')" title="Remove">&times;</button></div>`).join('');
+}
+
+function removeFile(lbl){const k=Object.keys(S.files).find(x=>S.files[x].lbl===lbl);if(k)delete S.files[k];renderFileList();if(!Object.keys(S.files).length)document.getElementById('generateBtn').disabled=true;}
+
+function parseN(v){if(v===null||v===undefined||v==='')return 0;return parseFloat(String(v).replace(/[$,\s%]/g,''))||0;}
+function parseD(v){
+  if(!v)return null;const s=String(v).trim();
+  const d=new Date(s);if(!isNaN(d.getTime()))return d.toISOString().slice(0,10);
+  const m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
+  if(m){const yr=m[3].length===2?'20'+m[3]:m[3];return yr+'-'+m[1].padStart(2,'0')+'-'+m[2].padStart(2,'0');}
+  return null;
+}
+
+function consolidate(){
+  const by={};
+  const ensure=date=>{if(!by[date])by[date]={date,dcm:0,gam_oo:0,gam_net:0,cocina:0,inv_impr:0,inv_c100:0,inv_rate:null,dv_mon:0,dv_meas:0,dv_view:0,dv_ivt:0,dv_safe:0,dv_suit:0,dv_geo:0,ias_impr:0,ias_view:0,ias_ivt:0,pm_spend:0,pm_rev:0,disc:null,sources:[]};};
+
+  if(S.files.dcm)S.files.dcm.data.forEach(r=>{const d=parseD(r['Day Date']);if(!d)return;ensure(d);by[d].dcm+=parseN(r['Impressions']);if(!by[d].sources.includes('DCM'))by[d].sources.push('DCM');});
+  if(S.files.gam)S.files.gam.data.forEach(r=>{const d=parseD(r['Date']);if(!d)return;ensure(d);const li=String(r['Line item']||'').toUpperCase();const n=parseN(r['Total impressions']);if(li.includes('O&O'))by[d].gam_oo+=n;else by[d].gam_net+=n;if(!by[d].sources.includes('GAM'))by[d].sources.push('GAM');});
+  if(S.files.innovid)S.files.innovid.data.forEach(r=>{const d=parseD(r['day']);if(!d)return;ensure(d);by[d].inv_impr+=parseN(r['impressions']);by[d].inv_c100+=parseN(r['video completion 100%']);if(!by[d].sources.includes('Innovid'))by[d].sources.push('Innovid');});
+  if(S.files.dv)S.files.dv.data.forEach(r=>{const d=parseD(r['Date']);if(!d)return;ensure(d);by[d].dv_mon+=parseN(r['Monitored Ads']);by[d].dv_meas+=parseN(r['Measured Impressions']);by[d].dv_view+=parseN(r['Viewable Impressions']);by[d].dv_ivt+=parseN(r['Fraud/SIVT Incidents']);by[d].dv_safe+=parseN(r['Brand Safe Ads']);by[d].dv_suit+=parseN(r['Brand Suitable Ads']);by[d].dv_geo+=parseN(r['In Geo Ads']);if(!by[d].sources.includes('DV'))by[d].sources.push('DV');});
+  if(S.files.ias)S.files.ias.data.forEach(r=>{const dk=Object.keys(r).find(k=>k.toLowerCase().includes('date'));const d=dk?parseD(r[dk]):null;if(!d)return;ensure(d);const ik=Object.keys(r).find(k=>k.toLowerCase().includes('impression'));const vk=Object.keys(r).find(k=>k.toLowerCase().includes('viewable'));const fk=Object.keys(r).find(k=>k.toLowerCase().includes('fraud')||k.toLowerCase().includes('ivt'));if(ik)by[d].ias_impr+=parseN(r[ik]);if(vk)by[d].ias_view+=parseN(r[vk]);if(fk)by[d].ias_ivt+=parseN(r[fk]);if(!by[d].sources.includes('IAS'))by[d].sources.push('IAS');});
+  if(S.files.pubmatic)S.files.pubmatic.data.forEach(r=>{const d=parseD(r['Date']);if(!d)return;ensure(d);by[d].pm_spend+=parseN(r['Spend']);by[d].pm_rev+=parseN(r['Transaction Revenue']);if(!by[d].sources.includes('PubMatic'))by[d].sources.push('PubMatic');});
+
+  Object.values(by).forEach(r=>{
+    r.cocina=r.dcm+r.gam_oo+r.gam_net;
+    if(r.inv_impr>0&&r.cocina>0)r.disc=(r.cocina-r.inv_impr)/r.cocina;
+    if(r.inv_impr>0)r.inv_rate=r.inv_c100/r.inv_impr;
+    if(r.dv_meas>0)r.dv_vrate=r.dv_view/r.dv_meas;
+    if(r.dv_mon>0){r.dv_ivtrate=r.dv_ivt/r.dv_mon;r.dv_saferate=r.dv_safe/r.dv_mon;}
+  });
+  return Object.values(by).sort((a,b)=>a.date.localeCompare(b.date));
+}
+
+async function generate(){
+  if(!Object.keys(S.files).length)return;
+  const btn=document.getElementById('generateBtn');
+  const pb=document.getElementById('pbar');const pf=document.getElementById('pfill');
+  btn.disabled=true;
+  btn.innerHTML='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> Processing…';
+  pb.style.display='block';pf.style.width='20%';
+  await sleep(100);pf.style.width='65%';await sleep(100);
+  S.rows=consolidate();
+  pf.style.width='100%';await sleep(250);pb.style.display='none';pf.style.width='0%';
+  if(!S.rows.length){toast('No data consolidated — check file formats','error');btn.disabled=false;btn.innerHTML='Generate Report';return;}
+  renderDash();
+  document.getElementById('emptyState').style.display='none';
+  document.getElementById('dashboard').style.display='block';
+  document.getElementById('excelBtn').disabled=false;
+  document.getElementById('driveBtn').disabled=false;
+  const dates=S.rows.map(r=>r.date);
+  document.getElementById('hdrStatus').textContent=dates[0]+' → '+dates[dates.length-1];
+  toast('Done — '+S.rows.length+' days consolidated','success');
+  btn.innerHTML='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg> Regenerate';
+  btn.disabled=false;
+}
+
+function renderDash(){
+  const d=S.rows;
+  const tot=d.reduce((s,r)=>s+r.cocina,0);
+  const wc=d.filter(r=>r.inv_rate!==null&&r.inv_rate>0&&r.inv_rate<1);
+  const ac=wc.length?wc.reduce((s,r)=>s+r.inv_rate,0)/wc.length:null;
+  const fl=d.filter(r=>r.disc!==null&&Math.abs(r.disc)>0.1).length;
+  const rev=d.reduce((s,r)=>s+r.pm_rev,0);
+  document.getElementById('metricsGrid').innerHTML=`
+    <div class="metric-card"><div class="metric-label">Total Impressions</div><div class="metric-value">${big(tot)}</div><div class="metric-sub">across all sources</div></div>
+    <div class="metric-card ${fl>0?'flag':'good'}"><div class="metric-label">Discrepancy Flags</div><div class="metric-value">${fl}</div><div class="metric-sub">days with &gt;10% gap</div></div>
+    <div class="metric-card"><div class="metric-label">Avg Completion Rate</div><div class="metric-value">${ac!==null?pct(ac):'—'}</div><div class="metric-sub">Innovid 100% video</div></div>
+    <div class="metric-card"><div class="metric-label">PubMatic Revenue</div><div class="metric-value">${rev>0?'$'+rev.toFixed(0):'—'}</div><div class="metric-sub">programmatic</div></div>`;
+
+  dc('deliv');dc('disc');dc('comp');dc('bs');
+  const lbs=d.map(r=>r.date.slice(5));
+  const sets=[];const li=[];
+  if(d.some(r=>r.dcm>0)){sets.push({label:'DCM',data:d.map(r=>r.dcm),backgroundColor:'#E8317A',stack:'s'});li.push(['#E8317A','DCM']);}
+  if(d.some(r=>r.gam_oo>0)){sets.push({label:'GAM O&O',data:d.map(r=>r.gam_oo),backgroundColor:'#00B4C8',stack:'s'});li.push(['#00B4C8','GAM O&O']);}
+  if(d.some(r=>r.gam_net>0)){sets.push({label:'GAM Net',data:d.map(r=>r.gam_net),backgroundColor:'#6B3FA0',stack:'s'});li.push(['#6B3FA0','GAM Network']);}
+  if(d.some(r=>r.inv_impr>0)){sets.push({label:'Innovid',data:d.map(r=>r.inv_impr),type:'line',borderColor:'#F5A623',backgroundColor:'transparent',borderWidth:2,pointRadius:0,tension:.3,stack:undefined,yAxisID:'y'});li.push(['#F5A623','Innovid (3rd party)']);}
+  document.getElementById('delivLegend').innerHTML=li.map(([c,l])=>`<span class="leg-item"><span class="leg-sw" style="background:${c}"></span>${l}</span>`).join('');
+  S.charts.deliv=new Chart(document.getElementById('delivChart'),{type:'bar',data:{labels:lbs,datasets:sets},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:xS(),y:yS()}}});
+
+  const df=d.filter(r=>r.disc!==null&&r.inv_impr>0);
+  if(df.length){
+    const vals=df.map(r=>Math.max(-3,Math.min(3,r.disc)));
+    const cols=df.map(r=>Math.abs(r.disc)>0.1?'rgba(232,49,122,.75)':'rgba(0,180,200,.5)');
+    S.charts.disc=new Chart(document.getElementById('discChart'),{type:'bar',data:{labels:df.map(r=>r.date.slice(5)),datasets:[{data:vals,backgroundColor:cols,borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>pct(c.raw)}}},scales:{x:xS(),y:{ticks:{callback:v=>pct(v),font:{size:10,family:'Barlow'},color:'#7B748A'},grid:{color:'rgba(0,0,0,.04)'},border:{display:false}}}}});
+  }
+
+  const dc2=d.filter(r=>r.inv_rate!==null&&r.inv_rate>0&&r.inv_rate<1);
+  if(dc2.length){S.charts.comp=new Chart(document.getElementById('compChart'),{type:'line',data:{labels:dc2.map(r=>r.date.slice(5)),datasets:[{data:dc2.map(r=>r.inv_rate),borderColor:'#00B4C8',backgroundColor:'rgba(0,180,200,.07)',fill:true,pointRadius:2,borderWidth:2,tension:.35}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>pct(c.raw)}}},scales:{x:xS(),y:{ticks:{callback:v=>pct(v),font:{size:10,family:'Barlow'},color:'#7B748A'},min:0,max:1,grid:{color:'rgba(0,0,0,.04)'},border:{display:false}}}}});}
+
+  const db=d.filter(r=>r.dv_mon>0||r.ias_impr>0);
+  if(db.length){
+    const bsets=[];
+    if(db.some(r=>r.dv_vrate>0))bsets.push({label:'Viewability',data:db.map(r=>r.dv_vrate||0),borderColor:'#6B3FA0',backgroundColor:'transparent',pointRadius:2,borderWidth:2,tension:.35});
+    if(db.some(r=>r.dv_saferate>0))bsets.push({label:'Brand Safe',data:db.map(r=>r.dv_saferate||0),borderColor:'#00B4C8',backgroundColor:'transparent',pointRadius:2,borderWidth:2,tension:.35});
+    if(db.some(r=>r.dv_ivtrate>0))bsets.push({label:'IVT Rate',data:db.map(r=>r.dv_ivtrate||0),borderColor:'#E8317A',backgroundColor:'transparent',pointRadius:2,borderWidth:2,tension:.35});
+    if(bsets.length)S.charts.bs=new Chart(document.getElementById('bsChart'),{type:'line',data:{labels:db.map(r=>r.date.slice(5)),datasets:bsets},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'#7B748A',font:{size:11,family:'Barlow'},boxWidth:10}}},scales:{x:xS(),y:{ticks:{callback:v=>pct(v),font:{size:10,family:'Barlow'},color:'#7B748A'},min:0,max:1,grid:{color:'rgba(0,0,0,.04)'},border:{display:false}}}}});
+  } else {
+    document.getElementById('bsSubtitle').textContent='No DoubleVerify or IAS data in uploaded files.';
+  }
+
+  const flags=d.filter(r=>r.disc!==null&&Math.abs(r.disc)>0.1&&r.inv_impr>0).sort((a,b)=>Math.abs(b.disc)-Math.abs(a.disc));
+  document.getElementById('flagBody').innerHTML=flags.length?flags.map(r=>{const p=r.disc*100;const a=Math.abs(p);const sv=a>50?'badge-red':a>20?'badge-amber':'badge-green';const sl=a>50?'Critical':a>20?'High':'Moderate';return`<tr><td>${r.date}</td><td>${r.cocina.toLocaleString()}</td><td>${r.inv_impr.toLocaleString()}</td><td>${(p>0?'+':'')+p.toFixed(1)}%</td><td><span class="badge ${sv}">${sl}</span></td></tr>`;}).join(''):'<tr><td colspan="5" style="text-align:center;color:var(--mid);padding:24px">No flags in loaded data</td></tr>';
+}
+
+function setTab(n,btn){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));btn.classList.add('active');
+  ['delivery','discrepancy','completion','brandsafety','flags'].forEach(t=>document.getElementById('tab'+t.charAt(0).toUpperCase()+t.slice(1)).style.display=t===n?'block':'none');
+}
+
+function exportExcel(){
+  if(!S.rows.length)return;
+  const wb=XLSX.utils.book_new();
+  const rows=S.rows.map(r=>({'Date':r.date,'DCM Impressions':r.dcm,'GAM O&O':r.gam_oo,'GAM Network':r.gam_net,'Cocina Total':r.cocina,'Innovid Impressions':r.inv_impr,'Innovid 100% Complete':r.inv_c100,'Completion Rate %':r.inv_rate!==null?+(r.inv_rate*100).toFixed(2):'',' Discrepancy %':r.disc!==null?+(r.disc*100).toFixed(2):'',' DV Monitored':r.dv_mon,'DV Invalid (SIVT)':r.dv_ivt,'DV IVT Rate %':r.dv_ivtrate!==undefined?+(r.dv_ivtrate*100).toFixed(4):'',' DV Brand Safe':r.dv_safe,'DV Brand Safe %':r.dv_saferate!==undefined?+(r.dv_saferate*100).toFixed(2):'',' DV Viewable':r.dv_view,'DV Viewability %':r.dv_vrate!==undefined?+(r.dv_vrate*100).toFixed(2):'',' IAS Impressions':r.ias_impr,'IAS Viewable':r.ias_view,' PubMatic Spend':r.pm_spend>0?+r.pm_spend.toFixed(2):'',' PubMatic Revenue':r.pm_rev>0?+r.pm_rev.toFixed(2):'',' Sources':r.sources.join(', ')}));
+  const ws=XLSX.utils.json_to_sheet(rows);ws['!cols']=[{wch:12},{wch:16},{wch:11},{wch:13},{wch:13},{wch:18},{wch:20},{wch:16},{wch:14},{wch:13},{wch:13},{wch:12},{wch:14},{wch:12},{wch:14},{wch:12},{wch:13},{wch:14},{wch:12},{wch:14},{wch:16},{wch:24}];
+  XLSX.utils.book_append_sheet(wb,ws,'Consolidated');
+  const fl=S.rows.filter(r=>r.disc!==null&&Math.abs(r.disc)>0.1);
+  if(fl.length){const fw=XLSX.utils.json_to_sheet(fl.map(r=>({'Date':r.date,'Cocina':r.cocina,'Innovid':r.inv_impr,'Discrepancy %':+(r.disc*100).toFixed(2),'Severity':Math.abs(r.disc)>.5?'Critical':Math.abs(r.disc)>.2?'High':'Moderate'})));XLSX.utils.book_append_sheet(wb,fw,'Flags');}
+  XLSX.writeFile(wb,'MECENAS_Consolidated_'+new Date().toISOString().slice(0,10)+'.xlsx');
+  toast('Excel downloaded','success');
+}
+
+async function saveDrive(){
+  if(!S.rows.length)return;
+  if(!S.gdrive?.clientId){openModal();toast('Set up Google Drive first','info');return;}
+  const wb=XLSX.utils.book_new();
+  const rows=S.rows.map(r=>({'Date':r.date,'Cocina Total':r.cocina,'Innovid Impressions':r.inv_impr,'Discrepancy %':r.disc!==null?+(r.disc*100).toFixed(2):'',' Completion Rate %':r.inv_rate!==null?+(r.inv_rate*100).toFixed(2):'',' PubMatic Revenue':r.pm_rev>0?+r.pm_rev.toFixed(2):''}));
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows),'Consolidated');
+  const buf=XLSX.write(wb,{bookType:'xlsx',type:'array'});
+  const blob=new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  try{
+    toast('Authenticating…','info');
+    const tok=await getToken();
+    const fname='MECENAS_Consolidated_'+new Date().toISOString().slice(0,10)+'.xlsx';
+    const meta=JSON.stringify({name:fname,mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',...(S.gdrive.folderId?{parents:[S.gdrive.folderId]}:{})});
+    const form=new FormData();form.append('metadata',new Blob([meta],{type:'application/json'}));form.append('file',blob);
+    const res=await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',{method:'POST',headers:{Authorization:'Bearer '+tok},body:form});
+    if(res.ok)toast('Saved to Google Drive: '+fname,'success');
+    else{const e=await res.json();toast('Drive error: '+(e.error?.message||'unknown'),'error');}
+  }catch(e){toast('Auth failed: '+e.message,'error');}
+}
+
+function getToken(){
+  return new Promise((res,rej)=>{
+    if(S.token){res(S.token);return;}
+    const c=google.accounts.oauth2.initTokenClient({client_id:S.gdrive.clientId,scope:'https://www.googleapis.com/auth/drive.file',callback:r=>{if(r.error){rej(new Error(r.error));return;}S.token=r.access_token;res(r.access_token);}});
+    c.requestAccessToken();
+  });
+}
+
+function openModal(){if(S.gdrive){document.getElementById('clientIn').value=S.gdrive.clientId||'';document.getElementById('folderIn').value=S.gdrive.folderId||'';}document.getElementById('gModal').classList.add('open');}
+function closeModal(){document.getElementById('gModal').classList.remove('open');}
+function saveDriveConfig(){
+  const c=document.getElementById('clientIn').value.trim();
+  if(!c){toast('Client ID required','error');return;}
+  S.gdrive={clientId:c,folderId:document.getElementById('folderIn').value.trim()};
+  localStorage.setItem('mgdrive',JSON.stringify(S.gdrive));
+  closeModal();
+  const b=document.getElementById('gdriveBtn');b.classList.add('connected');
+  b.innerHTML='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg> Drive Connected';
+  loadGSI();toast('Google Drive configured','success');
+}
+function loadGSI(){const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';document.head.appendChild(s);}
+if(S.gdrive?.clientId){loadGSI();const b=document.getElementById('gdriveBtn');b.classList.add('connected');b.innerHTML='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg> Drive Connected';}
+
+function resetAll(){S.files={};S.rows=[];Object.values(S.charts).forEach(c=>c.destroy());S.charts={};renderFileList();document.getElementById('generateBtn').disabled=true;document.getElementById('excelBtn').disabled=true;document.getElementById('driveBtn').disabled=true;document.getElementById('dashboard').style.display='none';document.getElementById('emptyState').style.display='flex';document.getElementById('hdrStatus').textContent='No data loaded';document.getElementById('fileInput').value='';toast('Cleared','info');}
+
+function dc(k){if(S.charts[k]){S.charts[k].destroy();delete S.charts[k];}}
+function big(n){return n>=1e9?(n/1e9).toFixed(1)+'B':n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e3?(n/1e3).toFixed(0)+'K':n.toLocaleString();}
+function pct(v){return(v*100).toFixed(1)+'%';}
+function xS(){return{ticks:{maxRotation:45,autoSkip:true,maxTicksLimit:18,font:{size:10,family:'Barlow'},color:'#7B748A'},grid:{display:false},border:{color:'#DDD8D0'}};}
+function yS(){return{ticks:{callback:v=>big(v),font:{size:10,family:'Barlow'},color:'#7B748A'},grid:{color:'rgba(0,0,0,.04)'},border:{display:false}};}
+function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
+
+let _t;
+function toast(msg,type='info'){const el=document.getElementById('toast');el.textContent=msg;el.className='toast '+type;el.classList.add('show');clearTimeout(_t);_t=setTimeout(()=>el.classList.remove('show'),3500);}
+document.getElementById('gModal').addEventListener('click',function(e){if(e.target===this)closeModal();});
+</script>
+</body>
+</html>
